@@ -1,0 +1,112 @@
+/**
+ * @file utils.Config.js
+ * @description Module tập trung toàn bộ các hằng số cấu hình và khóa (key)
+ * lưu trữ cho hệ thống. Việc quản lý tập trung giúp dễ dàng bảo trì và thay đổi
+ * cài đặt mà không cần chỉnh sửa logic ở nhiều nơi.
+ */
+
+// =====================================================================================
+// KHÓA LƯU TRỮ TRÊN SCRIPT PROPERTIES
+// =====================================================================================
+/**
+ * @description Định nghĩa tất cả các khóa (key) được sử dụng để lưu trữ dữ liệu
+ * trên ScriptProperties. Sử dụng hằng số giúp tránh lỗi chính tả và dễ dàng
+ * tìm kiếm, thay thế trên toàn bộ dự án.
+ */
+const SCRIPT_PROPERTIES_KEYS = {
+  STUDENT_ID: "STUDENT_ID",
+  EMAIL: "EMAIL",
+  SPREADSHEET_ID: "SPREADSHEET_ID",
+  CALENDAR_ID: "CALENDAR_ID",
+  GEMINI_API_KEY: "GEMINI_API_KEY",
+  GEMINI_TONE: "GEMINI_TONE", // ++ ADDED
+  WEBAPP_URL: "WEBAPP_URL",
+  // Cài đặt nâng cao
+  PAGE_SIZE: "PAGE_SIZE",
+  MAX_RETRIES: "MAX_RETRIES",
+  RETRY_DELAY_SECONDS: "RETRY_DELAY_SECONDS",
+  SYNC_START_DATE: "SYNC_START_DATE",
+
+  // Cài đặt xử lý theo lô (Batch Processing)
+  EVENT_BATCH_SIZE: "EVENT_BATCH_SIZE",
+  BATCH_DELAY_MINUTES: "BATCH_DELAY_MINUTES",
+
+  // Cài đặt trigger đồng bộ tự động
+  SYNC_TIMES: "SYNC_TIMES",
+  IS_AUTO_SYNC_ACTIVE: "IS_AUTO_SYNC_ACTIVE",
+
+  // Quản lý trạng thái và hàng đợi hệ thống
+  SYSTEM_STATE: "SYSTEM_STATE", // Lưu trạng thái hiện tại: IDLE, PROCESSING, RESOURCE_ERROR
+  SYSTEM_STATUS_MESSAGE: "SYSTEM_STATUS_MESSAGE", // Lưu chuỗi thông báo chi tiết cho UI
+  BATCH_QUEUE: "BATCH_QUEUE", // Hàng đợi các lô sự kiện cần xử lý
+
+  // Self-healing & Giao tiếp
+  LAST_RESOURCE_ERROR_EMAIL_SENT: "LAST_RESOURCE_ERROR_EMAIL_SENT", // Lưu timestamp để chống spam mail
+};
+
+// =====================================================================================
+// CẤU HÌNH GOOGLE SHEETS
+// =====================================================================================
+
+const SHEET_NAMES = {
+  PROCESSED_SCHEDULE: "LichHoc_DaXuLy", // Sheet chính, cơ sở dữ liệu ổn định
+  CURRENT_SCHEDULE: "LichHoc_HienTai", // Sheet tạm, để so sánh và chuẩn bị dữ liệu
+};
+
+/**
+ * @description Định nghĩa tiêu đề cho các cột trong sheet. Thứ tự này quyết định
+ * thứ tự cột được tạo ra, là nền tảng cho mọi thao tác đọc/ghi dữ liệu.
+ */
+const SHEET_HEADERS = [
+  "eventHash",
+  "googleCalendarEventId",
+  "daCheckIn",
+  "lastUpdated",
+  "MaMonHoc",
+  "TenMonHoc",
+  "TenNhom",
+  "ToThucHanh",
+  "ThoiGianBD",
+  "ThoiGianKT",
+  "SoTietBuoi",
+  "TenPhong",
+  "TenCoSo",
+  "GiaoVien",
+  "SoTinChi",
+  "MaLopHoc",
+  "Type",
+  "TinhTrang",
+  "calenType",
+];
+
+// =====================================================================================
+// CẤU HÌNH MẶC ĐỊNH CỦA HỆ THỐNG
+// =====================================================================================
+
+const DEFAULT_SETTINGS = {
+  PAGE_SIZE: 100,
+  MAX_RETRIES: 3,
+  RETRY_DELAY_SECONDS: 10,
+  SYNC_TIMES: JSON.stringify(["07:00", "12:00", "22:00"]),
+  EVENT_BATCH_SIZE: 40,
+  BATCH_DELAY_MINUTES: 2,
+};
+
+// =====================================================================================
+// CẤU HÌNH API & TRIGGER
+// =====================================================================================
+
+const API_URL = "https://tapi.lhu.edu.vn/calen/auth/XemLich_LichSinhVien";
+
+/**
+ * @description Tên các hàm controller sẽ được gọi bởi trigger. Dùng hằng số
+ * để khi đổi tên hàm chỉ cần sửa ở một nơi duy nhất.
+ */
+const HANDLER_FUNCTIONS = {
+  AUTO_SYNC_TRIGGER: "controllers_Main_triggerHandler",
+  PROCESS_BATCH: "controllers_Main_processEventBatch",
+};
+
+const TRIGGER_INTERVAL_MINUTES = 15;
+const TIMEZONE = "Asia/Ho_Chi_Minh";
+const OFFICIAL_SCHEDULE_URL = "https://calen.lhu.edu.vn/xem-lich-sinh-vien";
