@@ -22,23 +22,25 @@ class CalendarService {
         const calendar = CalendarApp.getCalendarById(calendarId);
         // Thử một hành động nhỏ để chắc chắn có quyền truy cập
         calendar.getName();
-        Logger.log(
-          `CalendarService: Đã truy cập thành công Calendar ID: ${calendarId}`,
-        );
         return calendar;
       } catch (e) {
-        Logger.log(
-          `CalendarService: LỖI - Không thể truy cập Calendar ID ${calendarId}. Lỗi: ${e.message}. Sẽ tạo calendar mới.`,
-        );
+        // --- ADDED LOG ---
+        LoggerService.log(`Không thể truy cập Calendar ID ${calendarId}. ID hỏng sẽ bị xóa.`, 'ERROR', 'SelfHealing');
+        properties.deleteProperty(SCRIPT_PROPERTIES_KEYS.CALENDAR_ID);
+        // Gửi email thông báo cho người dùng về sự cố
+        EmailService.sendResourceNotFoundErrorEmail("Calendar", calendarId);
       }
     }
 
-    // Nếu không có ID hoặc truy cập lỗi, tạo calendar mới
-    Logger.log("CalendarService: Đang tạo Google Calendar mới...");
+    // --- ADDED LOG ---
+    LoggerService.log("Tạo Google Calendar mới...", 'INFO', 'SelfHealing');
     const newCalendar = CalendarApp.createCalendar("Lịch Học LHU [Tự động]");
     const newId = newCalendar.getId();
     properties.setProperty(SCRIPT_PROPERTIES_KEYS.CALENDAR_ID, newId);
-    Logger.log(`CalendarService: Đã tạo và lưu Calendar mới với ID: ${newId}`);
+
+    // --- ADDED LOG ---
+    LoggerService.log(`Đã tạo Calendar mới ID: ${newId}. Cần chạy Reset để đồng bộ lại dữ liệu.`, 'WARN', 'SelfHealing');
+
     return newCalendar;
   }
 
@@ -195,6 +197,6 @@ Loại: ${loaiBuoi}
     // Xóa ID cũ và để hàm _getCalendar() tự tạo cái mới
     properties.deleteProperty(SCRIPT_PROPERTIES_KEYS.CALENDAR_ID);
     Logger.log("CalendarService: Đang yêu cầu tạo Calendar mới...");
-    this._getCalendar(); // Gọi hàm này để kích hoạt việc tạo mới và lưu ID
+    this._getCalendar();
   }
 }

@@ -67,10 +67,18 @@ Chúc bạn một ngày học tập hiệu quả!
     try {
       if (geminiApiKey) {
         Logger.log("EmailService: Đang gọi AI để tóm tắt thay đổi...");
+        // --- START: CODE SỬA LỖI & THÊM TÍNH NĂNG ---
+        const geminiStyle =
+          properties.getProperty(SCRIPT_PROPERTIES_KEYS.GEMINI_TONE) ||
+          "Chi tiết";
+        const geminiCustomPrompt =
+          properties.getProperty(SCRIPT_PROPERTIES_KEYS.GEMINI_CUSTOM_PROMPT) ||
+          "";
         emailBody = GeminiService.summarizeChanges(
           eventsToAdd,
           eventsToDelete,
-          geminiTone,
+          geminiStyle,
+          geminiCustomPrompt,
         );
       } else {
         throw new Error("Không có Gemini API Key.");
@@ -139,6 +147,45 @@ Nếu cần hỗ trợ thêm, vui lòng xem lại log hệ thống.
     Logger.log(
       `Đã gửi email thông báo lỗi đến ${userEmail}. Context: ${context}`,
     );
+  }
+
+  /**
+   * Gửi email thông báo khi hệ thống chạy và không phát hiện thay đổi nào.
+   * @param {number} checkedEventsCount - Số lượng sự kiện đã được kiểm tra.
+   * @param {string} syncDate - Ngày bắt đầu đồng bộ (YYYY-MM-DD).
+   */
+  static sendNoChangeNotificationEmail(checkedEventsCount, syncDate) {
+    const properties = PropertiesService.getScriptProperties();
+    const userEmail = properties.getProperty(SCRIPT_PROPERTIES_KEYS.EMAIL);
+    if (!userEmail) return;
+
+    const webappUrl =
+      properties.getProperty(SCRIPT_PROPERTIES_KEYS.WEBAPP_URL) ||
+      ScriptApp.getService().getUrl();
+    const formattedDate = new Date(syncDate).toLocaleDateString("vi-VN");
+
+    const subject = `✅ [timetableSys] Lịch học của bạn không có thay đổi`;
+    const body = `
+Chào bạn,
+
+Hệ thống timetableSys vừa hoàn tất một lượt kiểm tra tự động vào lúc ${new Date().toLocaleString(
+      "vi-VN",
+    )}.
+
+Kết quả:
+- Đã quét ${checkedEventsCount} buổi học của bạn kể từ ngày ${formattedDate}.
+- Không phát hiện bất kỳ sự thay đổi nào (thêm mới, hủy bỏ, hoặc dời lịch).
+
+Lịch học của bạn trên Google Calendar vẫn đang được cập nhật đầy đủ và chính xác.
+
+Bạn có thể truy cập Bảng điều khiển để quản lý hệ thống bất cứ lúc nào tại:
+${webappUrl}
+
+Chúc bạn một ngày tốt lành!
+    `.trim();
+
+    MailApp.sendEmail(userEmail, subject, body);
+    Logger.log(`Đã gửi email "Không có thay đổi" đến ${userEmail}.`);
   }
 
   /**

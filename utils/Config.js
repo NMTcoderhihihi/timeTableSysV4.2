@@ -6,6 +6,11 @@
  */
 
 // =====================================================================================
+// CẤU HÌNH KIỂM THỬ (MOCK API)
+// =====================================================================================
+const USE_MOCK_API = false; // Đặt là `true` để dùng dữ liệu giả, `false` để gọi API thật.
+
+// =====================================================================================
 // KHÓA LƯU TRỮ TRÊN SCRIPT PROPERTIES
 // =====================================================================================
 /**
@@ -18,9 +23,13 @@ const SCRIPT_PROPERTIES_KEYS = {
   EMAIL: "EMAIL",
   SPREADSHEET_ID: "SPREADSHEET_ID",
   CALENDAR_ID: "CALENDAR_ID",
-  GEMINI_API_KEY: "GEMINI_API_KEY",
-  GEMINI_TONE: "GEMINI_TONE", // ++ ADDED
   WEBAPP_URL: "WEBAPP_URL",
+
+  // Cài đặt AI
+  GEMINI_API_KEY: "GEMINI_API_KEY",
+  GEMINI_TONE: "GEMINI_TONE", // Phong cách (Ngắn gọn / Chi tiết)
+  GEMINI_CUSTOM_PROMPT: "GEMINI_CUSTOM_PROMPT", // Yêu cầu tùy chỉnh của người dùng
+
   // Cài đặt nâng cao
   PAGE_SIZE: "PAGE_SIZE",
   MAX_RETRIES: "MAX_RETRIES",
@@ -36,12 +45,12 @@ const SCRIPT_PROPERTIES_KEYS = {
   IS_AUTO_SYNC_ACTIVE: "IS_AUTO_SYNC_ACTIVE",
 
   // Quản lý trạng thái và hàng đợi hệ thống
-  SYSTEM_STATE: "SYSTEM_STATE", // Lưu trạng thái hiện tại: IDLE, PROCESSING, RESOURCE_ERROR
-  SYSTEM_STATUS_MESSAGE: "SYSTEM_STATUS_MESSAGE", // Lưu chuỗi thông báo chi tiết cho UI
-  BATCH_QUEUE: "BATCH_QUEUE", // Hàng đợi các lô sự kiện cần xử lý
+  SYSTEM_STATE: "SYSTEM_STATE",
+  SYSTEM_STATUS_MESSAGE: "SYSTEM_STATUS_MESSAGE",
+  BATCH_QUEUE: "BATCH_QUEUE",
 
   // Self-healing & Giao tiếp
-  LAST_RESOURCE_ERROR_EMAIL_SENT: "LAST_RESOURCE_ERROR_EMAIL_SENT", // Lưu timestamp để chống spam mail
+  LAST_RESOURCE_ERROR_EMAIL_SENT: "LAST_RESOURCE_ERROR_EMAIL_SENT",
 };
 
 // =====================================================================================

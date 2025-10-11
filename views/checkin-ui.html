@@ -151,8 +151,8 @@
   </head>
   <body>
     <div class="container">
-      <div id="loader" class="loader" style="display: none"></div>
-      <div id="main-content" class="card" style="display: block">
+      <div id="loader" class="loader"></div>
+      <div id="main-content" class="card" style="display: none">
         <h1 class="title" id="event-title">Đang tải...</h1>
         <p class="subtitle" id="event-time">Vui lòng chờ</p>
         <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0" />
@@ -173,7 +173,6 @@
     <script>
       // Dòng này rất quan trọng: lấy eventHash mà Code.gs đã truyền vào
       const eventHash = "<?!= eventHash ?>";
-      console.log("Checkin Page Loaded. Event Hash from URL:", eventHash); // ++ ADDED
 
       const dom = {
         loader: document.getElementById("loader"),
@@ -226,10 +225,11 @@
       function updateStatusUI(status) {
         // ** MODIFIED: Cập nhật trực tiếp vào dom.status thay vì các thuộc tính riêng lẻ
         const statusSpan = dom.status;
-        if (status === true) {
+        if (status === true || status === "true") {
+          // Xử lý cả kiểu boolean và string
           statusSpan.textContent = "Đã điểm danh CÓ MẶT";
           statusSpan.className = "status-present";
-        } else if (status === false) {
+        } else if (status === false || status === "false") {
           statusSpan.textContent = "Đã điểm danh VẮNG MẶT";
           statusSpan.className = "status-absent";
         } else {
@@ -254,7 +254,9 @@
             } else {
               showMessage(response.message, true);
             }
-            setLoading(false);
+            // Không tắt loading ngay, đợi tải lại dữ liệu để chắc chắn
+            // Tải lại dữ liệu sau khi cập nhật
+            loadEventData();
           })
           .withFailureHandler((err) => {
             showMessage(err.message, true);
@@ -263,23 +265,32 @@
           .controllers_Checkin_setCheckinStatus(eventHash, status);
       }
 
+      function loadEventData() {
+        setLoading(true);
+        google.script.run
+          .withSuccessHandler((response) => {
+            renderEvent(response);
+            setLoading(false);
+          })
+          .withFailureHandler((err) => {
+            renderEvent({ error: err.message });
+            setLoading(false);
+          })
+          .controllers_Checkin_getEventForCheckin(eventHash);
+      }
+
       // --- Event Listeners ---
       // ** MODIFIED: Hard-code dữ liệu để demo
       document.addEventListener("DOMContentLoaded", () => {
-        // DỮ LIỆU GIẢ ĐỂ DEMO
-        const fakeEventData = {
-          tenMonHoc: "Lập trình Web Nâng cao",
-          thoiGianBD: new Date().toISOString(), // Lấy thời gian hiện tại cho sinh động
-          tenPhong: "Phòng A.101",
-          daCheckIn: null, // Trạng thái ban đầu
-        };
-
-        // Tắt loader và hiển thị dữ liệu giả ngay lập tức
-        setLoading(false);
-        renderEvent(fakeEventData);
-
-        // Bạn vẫn có thể giữ logic gọi backend để khi demo xong có thể bật lại
-        // google.script.run... (đã bị vô hiệu hóa)
+        // KHÔI PHỤC LẠI LOGIC GỌI BACKEND
+        if (eventHash && eventHash !== "") {
+          loadEventData();
+        } else {
+          renderEvent({
+            error: "Không tìm thấy mã định danh sự kiện trong URL.",
+          });
+          setLoading(false);
+        }
       });
 
       dom.btnPresent.addEventListener("click", () => setCheckinStatus(true));

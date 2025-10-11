@@ -27,10 +27,16 @@ class GeminiService {
    * Gửi danh sách thay đổi đến Gemini API và nhận về bản tóm tắt.
    * @param {Array<object>} newEvents - Danh sách sự kiện mới.
    * @param {Array<object>} deletedEvents - Danh sách sự kiện bị hủy.
-   * @param {string} tone - Giọng văn yêu cầu ("friendly" hoặc "direct").
+   * @param {string} style - Phong cách ("Ngắn gọn" hoặc "Chi tiết").
+   * @param {string} customRequest - Yêu cầu tùy chỉnh của người dùng.
    * @returns {string} Nội dung email do AI tạo ra.
    */
-  static summarizeChanges(newEvents, deletedEvents, tone = "friendly") {
+  static summarizeChanges(
+    newEvents,
+    deletedEvents,
+    style = "Chi tiết",
+    customRequest = "",
+  ) {
     const apiKey = PropertiesService.getScriptProperties().getProperty(
       SCRIPT_PROPERTIES_KEYS.GEMINI_API_KEY,
     );
@@ -39,15 +45,6 @@ class GeminiService {
     const url =
       "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=" +
       apiKey;
-
-    let promptIntro =
-      "Bạn là một trợ lý sinh viên thân thiện. Nhiệm vụ của bạn là viết một email thông báo về thay đổi lịch học.";
-    let greeting = "Chào bạn,";
-    if (tone === "direct") {
-      promptIntro =
-        "Bạn là một trợ lý thông tin. Nhiệm vụ của bạn là thông báo các thay đổi trong lịch học một cách trực tiếp, ngắn gọn và chính xác nhất.";
-      greeting = "Thông báo thay đổi lịch học:";
-    }
 
     const addedText =
       newEvents.length > 0
@@ -63,19 +60,17 @@ class GeminiService {
         : "";
 
     const prompt = `
-      ${promptIntro}
-      **QUY TẮC BẮT BUỘC:**
+      Bạn là một trợ lý sinh viên, nhiệm vụ của bạn là viết một email thông báo về thay đổi lịch học dựa trên dữ liệu được cung cấp.
+
+      **YÊU CẦU CỦA NGƯỜI DÙNG:**
+      ${customRequest || "Hãy viết một cách thân thiện và thông báo rõ ràng."}
+
+      **QUY TẮC ĐỊNH DẠNG:**
       1. ĐỊNH DẠNG ĐẦU RA: Chỉ trả về văn bản thuần túy (plain text). TUYỆT ĐỐI KHÔNG sử dụng cú pháp Markdown.
-      2. GIỌNG VĂN: ${
-        tone === "friendly"
-          ? "Thân thiện, gần gũi."
-          : "Trực tiếp, đi thẳng vào vấn đề."
-      } Bắt đầu bằng "${greeting}".
-      3. CẤU TRÚC:
-          - Nếu tổng số thay đổi lớn hơn 5: Liệt kê chi tiết các thay đổi trong 7 ngày tới, sau đó tóm tắt số lượng các thay đổi còn lại.
-          - Nếu tổng số thay đổi nhỏ hơn hoặc bằng 5, hãy liệt kê tất cả.
-          - Cố gắng nhóm các thay đổi theo môn học và nhận diện các trường hợp "dời lịch".
-      4. CÂU CHÚC: Kết thúc email bằng MỘT trong các câu chúc ngẫu nhiên sau: "Hãy biến mỗi ngày thành một kiệt tác.", "Thành công không phải là đích đến, đó là cuộc hành trình.", "Cách tốt nhất để dự đoán tương lai là tạo ra nó."
+      2. PHONG CÁCH: ${style}.
+         - Nếu là "Chi tiết": Liệt kê tất cả các thay đổi.
+         - Nếu là "Ngắn gọn": Chỉ tóm tắt số lượng thay đổi (bao nhiêu buổi thêm, bao nhiêu buổi hủy).
+      3. CẤU TRÚC: Cố gắng nhóm các thay đổi theo môn học và nhận diện các trường hợp "dời lịch" nếu có thể.
 
       **Dữ liệu thay đổi:**
       ${addedText}

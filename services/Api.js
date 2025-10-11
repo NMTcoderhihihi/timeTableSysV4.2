@@ -1,10 +1,60 @@
 /**
  * @file services.Api.js
  * @description Lớp dịch vụ chỉ chịu trách nhiệm giao tiếp với API lịch học của trường.
- * Bao gồm cơ chế thử lại (retry) để tăng độ ổn định.
+ * Bao gồm cơ chế thử lại (retry) để tăng độ ổn định và mock data để kiểm thử.
  */
 
 class ApiService {
+  /**
+   * @description Cung cấp dữ liệu giả để kiểm thử.
+   * BẠN CÓ THỂ THAY ĐỔI NỘI DUNG TRONG NÀY ĐỂ TEST CÁC KỊCH BẢN.
+   * @private
+   * @returns {Array<object>} Mảng sự kiện giả.
+   */
+  static _getMockScheduleData() {
+    // Kịch bản mặc định: Trả về một lịch học ổn định.
+    // Để test thay đổi, bạn có thể:
+    // 1. Thêm một object sự kiện mới vào mảng.
+    // 2. Xóa một object sự kiện khỏi mảng.
+    // 3. Thay đổi một giá trị (VD: "ThoiGianBD") của một sự kiện.
+    return [
+      {
+        MaMonHoc: "703073",
+        TenMonHoc: "Lập trình Web (Mock)",
+        TenNhom: "22_3",
+        ToThucHanh: "3",
+        ThoiGianBD: "2025-10-08T07:00:00", // Thay đổi ngày này để test
+        ThoiGianKT: "2025-10-08T09:40:00",
+        SoTietBuoi: 3,
+        TenPhong: "B303",
+        TenCoSo: "Cơ sở 1 (Biên Hòa)",
+        GiaoVien: "GV. Mock Test",
+        SoTinChi: 3,
+        MaLopHoc: "22DHTH03",
+        Type: 1,
+        TinhTrang: 4,
+        calenType: 1,
+      },
+      {
+        MaMonHoc: "703080",
+        TenMonHoc: "An toàn Thông tin (Mock)",
+        TenNhom: "22_1",
+        ToThucHanh: "1",
+        ThoiGianBD: "2025-10-09T09:50:00", // Thay đổi ngày này để test
+        ThoiGianKT: "2025-10-09T12:30:00",
+        SoTietBuoi: 3,
+        TenPhong: "A401",
+        TenCoSo: "Cơ sở 3 (Biên Hòa)",
+        GiaoVien: "GV. Mock Test 2",
+        SoTinChi: 3,
+        MaLopHoc: "22DHTH01",
+        Type: 1,
+        TinhTrang: 4,
+        calenType: 1,
+      },
+    ];
+  }
+
   /**
    * Hàm nội bộ để thực hiện fetch với cơ chế thử lại.
    * @private
@@ -82,6 +132,13 @@ class ApiService {
    * @returns {Object[]} Mảng các đối tượng sự kiện thô từ API.
    */
   static fetchAllSchedulePages(startDateIso) {
+    // --- START: CODE SỬA LỖI & THÊM TÍNH NĂNG ---
+    if (USE_MOCK_API) {
+      Logger.log("ApiService: ĐANG SỬ DỤNG MOCK API DATA.");
+      return this._getMockScheduleData();
+    }
+    // --- END: CODE SỬA LỖI & THÊM TÍNH NĂNG ---
+
     const properties = PropertiesService.getScriptProperties();
     const studentId = properties.getProperty(SCRIPT_PROPERTIES_KEYS.STUDENT_ID);
     const pageSize = parseInt(

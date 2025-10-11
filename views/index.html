@@ -1,0 +1,1025 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <base target="_top" />
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, user-scalable=no"
+    />
+    <title>Bảng Điều Khiển</title>
+    <script
+      type="text/javascript"
+      src="https://www.gstatic.com/charts/loader.js"
+    ></script>
+    <style>
+      :root {
+        --primary-color: #4285f4;
+        --background-color: #f0f2f5;
+        --card-background: #ffffff;
+        --text-color: #202124;
+        --text-light: #5f6368;
+        --border-color: #dadce0;
+        --success-color: #1a73e8;
+        --danger-color: #d93025;
+        --warning-color: #f9ab00;
+        --disabled-bg: #f1f3f4;
+        --disabled-text: #80868b;
+      }
+      body {
+        margin: 0;
+        padding: 15px 15px 80px 15px;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          sans-serif;
+        background-color: var(--background-color);
+        color: var(--text-color);
+        -webkit-tap-highlight-color: transparent;
+      }
+      .tab-content {
+        display: none;
+      }
+      .tab-content.active {
+        display: block;
+      }
+      .bottom-nav {
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        width: 100%;
+        height: 60px;
+        background-color: var(--card-background);
+        display: flex;
+        justify-content: space-around;
+        align-items: center;
+        box-shadow: 0 -2px 5px rgba(0, 0, 0, 0.08);
+        border-top: 1px solid var(--border-color);
+      }
+      .nav-button {
+        background: none;
+        border: none;
+        color: var(--text-light);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        font-size: 12px;
+        cursor: pointer;
+        padding: 5px 10px;
+        transition: color 0.2s;
+        width: 33.3%;
+      }
+      .nav-button.active {
+        color: var(--primary-color);
+      }
+      .nav-button .icon {
+        font-size: 24px;
+      }
+      .card {
+        background-color: var(--card-background);
+        border-radius: 12px;
+        padding: 16px;
+        margin-bottom: 15px;
+        border: 1px solid var(--border-color);
+      }
+      .btn {
+        width: 100%;
+        padding: 12px;
+        border: none;
+        border-radius: 8px;
+        font-size: 16px;
+        font-weight: 500;
+        cursor: pointer;
+        color: white;
+        margin-top: 10px;
+        transition: background-color 0.2s, opacity 0.2s, transform 0.1s;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        box-sizing: border-box;
+      }
+      .btn:active {
+        transform: scale(0.98);
+      }
+      .btn:disabled {
+        background-color: var(--disabled-bg);
+        color: var(--disabled-text);
+        cursor: not-allowed;
+        box-shadow: none;
+      }
+      .btn-primary {
+        background-color: var(--success-color);
+      }
+      .btn-danger {
+        background-color: var(--danger-color);
+      }
+      .toast {
+        position: fixed;
+        bottom: 80px;
+        left: 50%;
+        transform: translateX(-50%);
+        background-color: rgba(32, 33, 36, 0.9);
+        color: white;
+        padding: 12px 24px;
+        border-radius: 25px;
+        z-index: 10001;
+        opacity: 0;
+        transition: all 0.3s;
+        pointer-events: none;
+        font-size: 14px;
+      }
+      .toast.show {
+        opacity: 1;
+        transform: translateX(-50%) translateY(-10px);
+      }
+
+      /* --- Remote Control Styles --- */
+      .remote-control {
+        padding: 20px;
+        border-radius: 18px;
+      }
+      .status-display {
+        background-color: #e8f0fe;
+        color: #1967d2;
+        border-radius: 8px;
+        padding: 10px 12px;
+        text-align: center;
+        font-size: 14px;
+        font-weight: 500;
+        margin-bottom: 20px;
+        line-height: 1.4;
+      }
+      .status-display-processing {
+        background-color: #fef7e0;
+        color: #b06000;
+      }
+      .status-display-error {
+        background-color: #fce8e6;
+        color: #c5221f;
+      }
+
+      .btn-main-action {
+        padding: 16px;
+        font-size: 18px;
+        font-weight: 600;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+      }
+      .function-grid {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 15px;
+        align-items: center;
+        margin-top: 20px;
+      }
+      .function-label {
+        font-size: 16px;
+        font-weight: 500;
+      }
+      .toggle-switch {
+        position: relative;
+        display: inline-block;
+        width: 50px;
+        height: 28px;
+      }
+      .toggle-switch input {
+        opacity: 0;
+        width: 0;
+        height: 0;
+      }
+      .slider {
+        position: absolute;
+        cursor: pointer;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background-color: #ccc;
+        transition: 0.4s;
+        border-radius: 28px;
+      }
+      .slider:before {
+        position: absolute;
+        content: "";
+        height: 20px;
+        width: 20px;
+        left: 4px;
+        bottom: 4px;
+        background-color: white;
+        transition: 0.4s;
+        border-radius: 50%;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+      }
+      input:checked + .slider {
+        background-color: var(--success-color);
+      }
+      input:checked + .slider:before {
+        transform: translateX(22px);
+      }
+      input:disabled + .slider {
+        background-color: var(--disabled-bg);
+        cursor: not-allowed;
+      }
+      .btn-secondary {
+        background-color: #e8eaed;
+        color: var(--text-color);
+        font-weight: 500;
+      }
+      /* --- Modal Styles --- */
+      .modal-overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background-color: rgba(0, 0, 0, 0.6);
+        display: none;
+        justify-content: center;
+        align-items: center;
+        z-index: 3000;
+        opacity: 0;
+        transition: opacity 0.3s;
+      }
+      .modal-overlay.show {
+        display: flex;
+        opacity: 1;
+      }
+      .modal-content {
+        background-color: white;
+        padding: 24px;
+        border-radius: 12px;
+        max-width: 90%;
+        width: 350px;
+        box-sizing: border-box;
+        transform: scale(0.9);
+        transition: transform 0.3s;
+      }
+      .modal-overlay.show .modal-content {
+        transform: scale(1);
+      }
+      .modal-title {
+        font-size: 18px;
+        font-weight: 600;
+        margin: 0 0 15px 0;
+      }
+      .modal-body ul {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+      }
+      .modal-body li {
+        padding: 14px 10px;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: background-color 0.2s;
+        font-weight: 500;
+      }
+      .modal-body li:not(:last-child) {
+        margin-bottom: 8px;
+      }
+      .modal-body li:hover {
+        background-color: #f1f3f4;
+      }
+      .modal-body li[data-option="shutdown"] {
+        color: var(--danger-color);
+      }
+      .date-picker-container {
+        padding: 15px 5px;
+        border-top: 1px solid var(--border-color);
+        margin-top: 10px;
+      }
+      .date-picker-container input {
+        width: 100%;
+        padding: 10px;
+        margin-top: 5px;
+        box-sizing: border-box;
+        border-radius: 6px;
+        border: 1px solid var(--border-color);
+        font-size: 16px;
+      }
+
+      /* --- Dashboard & Settings Styles --- */
+      .form-group {
+        margin-bottom: 15px;
+      }
+      .form-group label {
+        display: block;
+        margin-bottom: 5px;
+        font-weight: 500;
+      }
+      .form-group input,
+      .form-group select {
+        width: 100%;
+        padding: 10px;
+        border: 1px solid var(--border-color);
+        border-radius: 6px;
+        box-sizing: border-box;
+        font-size: 16px;
+      }
+      .form-group input[readonly] {
+        background-color: #f0f0f0;
+        cursor: not-allowed;
+      }
+      .progress-bar-container {
+        margin-bottom: 18px;
+      }
+      .progress-bar-label {
+        display: flex;
+        justify-content: space-between;
+        font-size: 14px;
+        margin-bottom: 5px;
+        font-weight: 500;
+      }
+      .progress-bar-subject {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        padding-right: 10px;
+      }
+      .progress-bar-percentage {
+        color: var(--primary-color);
+      }
+      .progress-bar-bg {
+        width: 100%;
+        height: 12px;
+        background-color: #e9ecef;
+        border-radius: 6px;
+        overflow: hidden;
+      }
+      .progress-bar-fill {
+        height: 100%;
+        width: 0%;
+        background-color: var(--primary-color);
+        border-radius: 6px;
+        transition: width 1s ease-out;
+      }
+      .dashboard-summary {
+        font-size: 12px;
+        color: var(--text-light);
+        text-align: right;
+        margin-top: 4px;
+      }
+      .status-display-processing {
+        background-color: #fef7e0;
+        color: #b06000;
+        animation: pulse 2s infinite; /* Thêm hiệu ứng nhấp nháy */
+      }
+
+      @keyframes pulse {
+        0% {
+          background-color: #fef7e0;
+        }
+        50% {
+          background-color: #fde293;
+        }
+        100% {
+          background-color: #fef7e0;
+        }
+      }
+
+      .form-group textarea {
+        width: 100%;
+        padding: 10px;
+        border: 1px solid var(--border-color);
+        border-radius: 6px;
+        box-sizing: border-box; /* Quan trọng để padding không làm vỡ layout */
+        font-size: 16px;
+        font-family: inherit; /* Kế thừa font chữ chung */
+        resize: vertical; /* Cho phép người dùng thay đổi chiều cao */
+      }
+      /* CSS mới cho Báo cáo */
+      .chart-container {
+        width: 100%;
+        min-height: 350px;
+        margin-bottom: 20px;
+      }
+      .attendance-details {
+        font-size: 14px;
+        color: var(--text-light);
+        margin-top: 5px;
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="main-content">
+      <div id="controls-content" class="tab-content active">
+        <div class="card remote-control">
+          <div id="status-display" class="status-display">
+            Đang tải trạng thái...
+          </div>
+          <div
+            id="system-log-container"
+            style="
+              background-color: #202124;
+              color: #e8eaed;
+              border-radius: 8px;
+              padding: 10px;
+              font-family: 'Courier New', monospace;
+              font-size: 12px;
+              min-height: 80px;
+              max-height: 150px;
+              overflow-y: auto;
+              margin-top: 15px;
+              display: none;
+            "
+          ></div>
+
+          <button
+            id="btn-initialize"
+            class="btn btn-primary btn-main-action"
+            style="display: none"
+          >
+            🚀 Khởi tạo Hệ thống
+          </button>
+
+          <div id="main-controls" style="display: none">
+            <button
+              id="btn-manual-sync"
+              class="btn btn-primary btn-main-action"
+            >
+              🔄 Cập nhật Nhanh
+            </button>
+            <div class="function-grid">
+              <span class="function-label">Đồng bộ Tự động</span>
+              <label class="toggle-switch">
+                <input type="checkbox" id="toggle-autosync" />
+                <span class="slider"></span>
+              </label>
+            </div>
+            <button id="btn-advanced" class="btn btn-secondary">
+              ⚙️ Nâng cao...
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="dashboard-content" class="tab-content">
+        <div
+          id="dashboard-loader"
+          class="loader"
+          style="margin: 40px auto"
+        ></div>
+        <div id="dashboard-main" style="display: none">
+          <div class="card">
+            <h3 class="card-title" style="margin-top: 0">Báo cáo Chuyên cần</h3>
+            <div id="attendance_chart_div"></div>
+          </div>
+          <div class="card">
+            <h3 class="card-title" style="margin-top: 0">
+              Phân bổ Lịch học trong Tuần
+            </h3>
+            <div id="time_chart_div" class="chart-container"></div>
+          </div>
+          <div class="card">
+            <h3 class="card-title" style="margin-top: 0">Phân bổ theo Cơ sở</h3>
+            <div id="location_chart_div" class="chart-container"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="settings-content" class="tab-content">
+        <div class="card">
+          <h3 class="card-title" style="margin-top: 0">Cấu hình Cơ bản</h3>
+          <div class="form-group">
+            <label for="studentId">Mã số sinh viên (*)</label>
+            <input type="text" id="studentId" placeholder="VD: 12xxxxxxx" />
+          </div>
+          <div class="form-group">
+            <label for="email">Email nhận thông báo (*)</label>
+            <input
+              type="email"
+              id="email"
+              placeholder="VD: example@gmail.com"
+            />
+          </div>
+        </div>
+        <div class="card">
+          <h3 class="card-title" style="margin-top: 0">
+            Tự động hóa & Hiệu suất
+          </h3>
+          <div class="form-group">
+            <label for="syncStartDate">Ngày bắt đầu Sync/Reset</label>
+            <input type="date" id="syncStartDate" />
+            <p style="font-size: 12px; color: #757575; margin-top: 5px">
+              Để trống sẽ lấy ngày hiện tại.
+            </p>
+          </div>
+          <div class="form-group">
+            <label>Thời điểm Đồng bộ Tự động trong ngày</label>
+            <div style="display: flex; gap: 10px">
+              <input type="time" id="syncTime1" style="flex: 1" step="900" />
+              <input type="time" id="syncTime2" style="flex: 1" step="900" />
+              <input type="time" id="syncTime3" style="flex: 1" step="900" />
+            </div>
+            <p style="font-size: 12px; color: #757575; margin-top: 5px">
+              Hệ thống sẽ tự làm tròn về mốc 15 phút gần nhất (VD: 07:05 ->
+              07:00).
+            </p>
+          </div>
+          <div class="form-group">
+            <label for="eventBatchSize">Số sự kiện xử lý mỗi lô</label>
+            <input type="number" id="eventBatchSize" placeholder="VD: 40" />
+            <p style="font-size: 12px; color: #757575; margin-top: 5px">
+              Số lượng sự kiện Calendar được tạo trong mỗi lần chạy nền. Giảm
+              nếu gặp lỗi timeout.
+            </p>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title" style="margin-top: 0">Cấu hình AI (Gemini)</h3>
+          <div class="form-group">
+            <label for="geminiApiKey">Gemini API Key</label>
+            <input type="password" id="geminiApiKey" />
+            <p style="font-size: 12px; color: #757575; margin-top: 5px">
+              Để trống, hệ thống sẽ gửi thông báo thay đổi dạng danh sách đơn
+              giản.
+            </p>
+          </div>
+          <div class="form-group">
+            <label for="geminiTone">Phong cách Tóm tắt</label>
+            <select id="geminiTone">
+              <option value="Chi tiết">Chi tiết</option>
+              <option value="Ngắn gọn">Ngắn gọn</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="geminiCustomPrompt">Yêu cầu Tùy chỉnh cho AI</label>
+            <textarea
+              id="geminiCustomPrompt"
+              rows="3"
+              placeholder="VD: Hãy viết một cách hài hước và kết thúc bằng một câu quote về học tập."
+            ></textarea>
+          </div>
+        </div>
+        <button id="btn-save-settings" class="btn btn-primary">
+          💾 Lưu Cài đặt
+        </button>
+      </div>
+    </div>
+
+    <div id="sync-options-modal" class="modal-overlay">
+      <div class="modal-content">
+        <h3 class="modal-title">Tùy chọn Cập nhật Nhanh</h3>
+        <div class="modal-body">
+          <ul>
+            <li data-option="today">Đồng bộ từ hôm nay</li>
+            <li data-option="settings">Dùng ngày trong cài đặt</li>
+            <li data-option="custom">Tùy chỉnh ngày...</li>
+          </ul>
+          <div class="date-picker-container" style="display: none">
+            <label for="custom-sync-date">Chọn ngày bắt đầu:</label>
+            <input type="date" id="custom-sync-date" />
+            <button id="btn-run-custom-sync" class="btn btn-primary">
+              Chạy
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="advanced-options-modal" class="modal-overlay">
+      <div class="modal-content">
+        <h3 class="modal-title">Hành động Nâng cao</h3>
+        <div class="modal-body">
+          <ul>
+            <li data-option="repair">🛠️ Sửa lỗi liên kết Calendar</li>
+            <li data-option="backup">💾 Sao lưu Dữ liệu</li>
+            <li data-option="reset">🔄 Reset Hệ thống</li>
+            <li data-option="shutdown">🔴 Tắt Hệ thống & Xóa dữ liệu</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <nav class="bottom-nav">
+      <button class="nav-button active" onclick="switchTab('controls')">
+        <span class="icon">🕹️</span>Điều khiển
+      </button>
+      <button class="nav-button" onclick="switchTab('dashboard')">
+        <span class="icon">📊</span>Báo cáo
+      </button>
+      <button class="nav-button" onclick="switchTab('settings')">
+        <span class="icon">⚙️</span>Cài đặt
+      </button>
+    </nav>
+    <div id="toast" class="toast"></div>
+
+    <script>
+      google.charts.load("current", { packages: ["corechart", "bar"] });
+      let chartsLoaded = false;
+      google.charts.setOnLoadCallback(() => {
+        chartsLoaded = true;
+      });
+      document.addEventListener("DOMContentLoaded", () => {
+        // --- DOM Elements (ĐÃ CẬP NHẬT ĐỂ KHỚP VỚI HTML CỦA BẠN) ---
+        const dom = {
+          loader: document.getElementById("loader-overlay"),
+          toast: document.getElementById("toast"),
+          navButtons: document.querySelectorAll(".nav-button"),
+          tabContents: document.querySelectorAll(".tab-content"),
+
+          // Tab Điều khiển
+          statusDisplay: document.getElementById("status-display"),
+          initializeBtn: document.getElementById("btn-initialize"),
+          mainControlsContainer: document.getElementById("main-controls"),
+          manualSyncBtn: document.getElementById("btn-manual-sync"),
+          autosyncToggle: document.getElementById("toggle-autosync"),
+          advancedBtn: document.getElementById("btn-advanced"),
+
+          // Modals
+          syncOptionsModal: document.getElementById("sync-options-modal"),
+          syncDatePickerContainer: document.querySelector(
+            ".date-picker-container",
+          ),
+          customSyncDateField: document.getElementById("custom-sync-date"),
+          runCustomSyncBtn: document.getElementById("btn-run-custom-sync"),
+          advancedOptionsModal: document.getElementById(
+            "advanced-options-modal",
+          ),
+
+          // Tab Báo cáo
+          dashboardContainer: document.getElementById("dashboard-container"),
+
+          // Tab Cài đặt
+          saveSettingsBtn: document.getElementById("btn-save-settings"),
+          settingsInputs: {
+            studentId: document.getElementById("studentId"),
+            email: document.getElementById("email"),
+            syncStartDate: document.getElementById("syncStartDate"),
+            syncTime1: document.getElementById("syncTime1"),
+            syncTime2: document.getElementById("syncTime2"),
+            syncTime3: document.getElementById("syncTime3"),
+            eventBatchSize: document.getElementById("eventBatchSize"),
+            // AI
+            geminiApiKey: document.getElementById("geminiApiKey"),
+            geminiTone: document.getElementById("geminiTone"),
+            geminiCustomPrompt: document.getElementById("geminiCustomPrompt"),
+          },
+        };
+
+        let toastTimeout;
+        let dashboardLoaded = false;
+        let currentSystemStatus = {};
+
+        // --- UI Logic ---
+
+        const showToast = (message) => {
+          dom.toast.textContent = message;
+          dom.toast.classList.add("show");
+          clearTimeout(toastTimeout);
+          toastTimeout = setTimeout(
+            () => dom.toast.classList.remove("show"),
+            3000,
+          );
+        };
+
+        const switchTab = (tabName) => {
+          dom.tabContents.forEach((c) => c.classList.remove("active"));
+          dom.navButtons.forEach((b) => b.classList.remove("active"));
+          document.getElementById(tabName + "-content").classList.add("active");
+          document
+            .querySelector(`.nav-button[onclick="switchTab('${tabName}')"]`)
+            .classList.add("active");
+
+          if (tabName === "dashboard" && !dashboardLoaded) renderDashboard();
+          if (tabName === "settings") loadSettings();
+        };
+        window.switchTab = switchTab; // Đưa hàm ra global scope để onclick hoạt động
+
+        const toggleModal = (modal, show) => {
+          if (show) modal.classList.add("show");
+          else modal.classList.remove("show");
+        };
+
+        // --- START: CODE SỬA LỖI ---
+        /**
+         * @description Cập nhật giao diện dựa trên trạng thái từ backend, tương thích với HTML hiện tại.
+         */
+        const renderUI = (status) => {
+          currentSystemStatus = status;
+          const {
+            isInitialized,
+            isAutoSyncActive,
+            systemState,
+            statusMessage,
+            isConfigured,
+          } = status;
+
+          // Cập nhật thanh trạng thái
+          dom.statusDisplay.classList.remove(
+            "status-display-processing",
+            "status-display-error",
+          );
+          if (systemState === "PROCESSING") {
+            dom.statusDisplay.classList.add("status-display-processing");
+            dom.statusDisplay.textContent =
+              statusMessage || "Hệ thống đang xử lý...";
+          } else if (systemState === "RESOURCE_ERROR") {
+            dom.statusDisplay.classList.add("status-display-error");
+            dom.statusDisplay.textContent =
+              "Lỗi Tài nguyên! Reset hoặc Tắt hệ thống.";
+          } else {
+            if (!isConfigured) {
+              dom.statusDisplay.textContent =
+                "Vui lòng nhập MSSV và Email trong Cài đặt.";
+            } else {
+              dom.statusDisplay.textContent = isInitialized
+                ? "Hệ thống sẵn sàng"
+                : "Hệ thống chưa được khởi tạo";
+            }
+          }
+
+          // Hiển thị nút Khởi tạo hoặc Bảng điều khiển chính
+          dom.initializeBtn.style.display = isInitialized ? "none" : "block";
+          dom.mainControlsContainer.style.display = isInitialized
+            ? "block"
+            : "none";
+          if (!isConfigured) dom.initializeBtn.style.display = "none";
+
+          // Vô hiệu hóa các nút
+          const isActionable = systemState === "IDLE";
+          dom.initializeBtn.disabled = !isActionable || !isConfigured;
+          dom.manualSyncBtn.disabled = !isActionable;
+          dom.autosyncToggle.disabled = !isActionable;
+          dom.saveSettingsBtn.disabled = !isActionable;
+
+          // Nút Nâng cao không bị vô hiệu hóa để luôn truy cập được nút Dừng khẩn cấp
+          dom.advancedBtn.disabled = false;
+
+          dom.autosyncToggle.checked = isAutoSyncActive;
+        };
+        // --- END: CODE SỬA LỖI ---
+
+        function renderDashboard() {
+          const loader = document.getElementById("dashboard-loader");
+          const main = document.getElementById("dashboard-main");
+
+          loader.style.display = "block";
+          main.style.display = "none";
+
+          if (!chartsLoaded) {
+            setTimeout(renderDashboard, 200); // Đợi thư viện load xong
+            return;
+          }
+
+          google.script.run
+            .withSuccessHandler((response) => {
+              if (response.error) {
+                loader.outerHTML = `<p style="text-align: center; color: var(--text-light);">${response.error}</p>`;
+                return;
+              }
+
+              // Vẽ biểu đồ chuyên cần
+              drawAttendanceChart(response.attendanceData);
+
+              // Vẽ biểu đồ thời gian
+              const timeData = google.visualization.arrayToDataTable(
+                response.timeChartData,
+              );
+              const timeOptions = {
+                legend: { position: "none" },
+                vAxis: { title: "Số buổi" },
+                hAxis: { title: "Ngày trong tuần" },
+              };
+              const timeChart = new google.visualization.ColumnChart(
+                document.getElementById("time_chart_div"),
+              );
+              timeChart.draw(timeData, timeOptions);
+
+              // Vẽ biểu đồ địa điểm
+              const locationData = google.visualization.arrayToDataTable(
+                response.locationChartData,
+              );
+              const locationOptions = {
+                title: "Tỷ lệ học tại các cơ sở",
+                is3D: true,
+              };
+              const locationChart = new google.visualization.PieChart(
+                document.getElementById("location_chart_div"),
+              );
+              locationChart.draw(locationData, locationOptions);
+
+              loader.style.display = "none";
+              main.style.display = "block";
+            })
+            .withFailureHandler((err) => {
+              loader.outerHTML = `<p style="text-align: center; color: var(--text-light);">Lỗi: ${err.message}</p>`;
+            })
+            .controllers_Main_getReportData(); // Gọi hàm mới
+        }
+
+        function drawAttendanceChart(data) {
+          const container = document.getElementById("attendance_chart_div");
+          container.innerHTML = ""; // Xóa nội dung cũ
+
+          if (!data || data.length === 0) {
+            container.innerHTML = "<p>Chưa có dữ liệu chuyên cần.</p>";
+            return;
+          }
+
+          data.forEach(([subject, stats]) => {
+            const { total, present, absent, unchecked } = stats;
+            const rate = total > 0 ? Math.round((present / total) * 100) : 0;
+
+            const elementHTML = `
+                  <div class="progress-bar-container">
+                      <div class="progress-bar-label">
+                          <span class="progress-bar-subject">${subject}</span>
+                          <span class="progress-bar-percentage">${rate}%</span>
+                      </div>
+                      <div class="progress-bar-bg">
+                          <div class="progress-bar-fill" style="width: ${rate}%;"></div>
+                      </div>
+                      <div class="attendance-details">
+                          Có mặt: ${present} | Vắng: ${absent} | Chưa điểm danh: ${unchecked} (Tổng: ${total})
+                      </div>
+                  </div>`;
+            container.insertAdjacentHTML("beforeend", elementHTML);
+          });
+        }
+        function refreshData() {
+          // Gọi lấy trạng thái
+          google.script.run
+            .withSuccessHandler(renderUI)
+            .withFailureHandler(handleFailure)
+            .controllers_Main_getSystemStatus();
+
+          // Đồng thời gọi lấy log
+          google.script.run
+            .withSuccessHandler((response) => {
+              const logContainer = document.getElementById(
+                "system-log-container",
+              );
+              if (response && response.logs && response.logs.length > 0) {
+                logContainer.style.display = "block";
+                const logHtml = response.logs
+                  .map((log) => {
+                    const time = new Date(log.Timestamp).toLocaleTimeString(
+                      "vi-VN",
+                    );
+                    return `<div><span style="color: #9aa0a6;">[${time}]</span> ${log.Message}</div>`;
+                  })
+                  .join("");
+                logContainer.innerHTML = logHtml;
+              }
+            })
+            .controllers_Main_getSystemLog();
+        }
+
+        // --- Backend Communication ---
+        const handleFailure = (err) => {
+          showToast("Lỗi: " + err.message);
+
+          refreshData();
+        };
+
+        const runBackendAction = (action, ...args) => {
+          refreshData();
+          google.script.run
+            .withSuccessHandler((msg) => {
+              showToast(msg);
+              dashboardLoaded = false; // Reset dashboard cache after action
+              refreshData();
+            })
+            .withFailureHandler(handleFailure)
+            [action](...args);
+        };
+
+        const refreshData = () => {
+          google.script.run
+            .withSuccessHandler((status) => {
+              renderUI(status);
+            })
+            .withFailureHandler(handleFailure)
+            .controllers_Main_getSystemStatus();
+        };
+
+        const loadSettings = () => {
+          google.script.run
+            .withSuccessHandler((settings) => {
+              Object.keys(dom.settingsInputs).forEach((key) => {
+                if (dom.settingsInputs[key])
+                  dom.settingsInputs[key].value = settings[key] || "";
+              });
+            })
+            .withFailureHandler(handleFailure)
+            .controllers_Main_getSettings();
+        };
+
+        // --- Event Listeners ---
+        refreshData();
+
+        dom.initializeBtn.addEventListener("click", () => {
+          if (confirm("Bạn có chắc muốn bắt đầu khởi tạo hệ thống?"))
+            runBackendAction("controllers_Main_initializeSystem");
+        });
+
+        dom.manualSyncBtn.addEventListener("click", () =>
+          toggleModal(dom.syncOptionsModal, true),
+        );
+
+        // --- START: CODE SỬA LỖI ---
+        dom.advancedBtn.addEventListener("click", () => {
+          // Logic vô hiệu hóa chọn lọc bên trong Modal
+          const isProcessing = currentSystemStatus.systemState === "PROCESSING";
+          const options = dom.advancedOptionsModal.querySelectorAll("li");
+          options.forEach((li) => {
+            const option = li.dataset.option;
+            // Chỉ vô hiệu hóa các nút khác, trừ nút shutdown
+            if (option !== "shutdown") {
+              li.style.pointerEvents = isProcessing ? "none" : "auto";
+              li.style.opacity = isProcessing ? "0.5" : "1";
+            }
+          });
+          toggleModal(dom.advancedOptionsModal, true);
+        });
+        // --- END: CODE SỬA LỖI ---
+
+        [dom.syncOptionsModal, dom.advancedOptionsModal].forEach((modal) => {
+          modal.addEventListener("click", (e) => {
+            if (e.target === modal) toggleModal(modal, false);
+          });
+        });
+
+        dom.syncOptionsModal.addEventListener("click", (e) => {
+          if (e.target.tagName !== "LI") return;
+          const option = e.target.dataset.option;
+          if (option === "custom") {
+            dom.syncDatePickerContainer.style.display = "block";
+            return;
+          }
+          toggleModal(dom.syncOptionsModal, false);
+          runBackendAction(
+            "controllers_Main_runIntelligentSync",
+            option === "today" ? null : "settings",
+          );
+        });
+
+        dom.runCustomSyncBtn.addEventListener("click", () => {
+          const customDate = dom.customSyncDateField.value;
+          if (!customDate) {
+            showToast("Vui lòng chọn một ngày");
+            return;
+          }
+          toggleModal(dom.syncOptionsModal, false);
+          dom.syncDatePickerContainer.style.display = "none";
+          runBackendAction("controllers_Main_runIntelligentSync", customDate);
+        });
+
+        dom.advancedOptionsModal.addEventListener("click", (e) => {
+          if (e.target.tagName !== "LI") return;
+          const option = e.target.dataset.option;
+          toggleModal(dom.advancedOptionsModal, false);
+
+          switch (option) {
+            case "reset":
+              const choice = prompt(
+                "RESET:\nNhập '1' để Reset An toàn.\nNhập '2' để Reset Toàn bộ (Xóa & tạo lại Sheet/Calendar).",
+              );
+              if (choice === "1" || choice === "2")
+                runBackendAction(
+                  "controllers_Main_resetSystem",
+                  parseInt(choice),
+                );
+              break;
+            case "shutdown":
+              if (
+                prompt(
+                  "CẢNH BÁO: Hành động này sẽ xóa mọi dữ liệu và tắt hệ thống. Nhập 'DELETE' để xác nhận.",
+                ) === "DELETE"
+              ) {
+                runBackendAction("controllers_Main_shutdownSystem");
+              }
+              break;
+            case "repair":
+              runBackendAction("controllers_Main_repairCalendarLinks");
+              break;
+            case "backup":
+              runBackendAction("controllers_Main_backupData");
+              break;
+          }
+        });
+
+        dom.autosyncToggle.addEventListener("change", (e) => {
+          runBackendAction("controllers_Main_toggleAutoSync", e.target.checked);
+        });
+
+        dom.saveSettingsBtn.addEventListener("click", () => {
+          const settings = {};
+          Object.keys(dom.settingsInputs).forEach(
+            (key) => (settings[key] = dom.settingsInputs[key].value),
+          );
+          runBackendAction("controllers_Main_saveSettings", settings);
+        });
+      });
+      // Tự động cập nhật trạng thái mỗi 5 giây
+      setInterval(() => {
+        // Chỉ cập nhật nếu không có hành động nào đang được người dùng thực hiện
+        // (tránh việc refresh chồng chéo lên một hành động vừa được nhấn)
+        const currentState = currentSystemStatus.systemState || "IDLE";
+        if (currentState === "IDLE") {
+          refreshData();
+        }
+      }, 5000); // 5000ms = 5 giây
+    </script>
+  </body>
+</html>

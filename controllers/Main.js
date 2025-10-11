@@ -27,9 +27,17 @@ function runLockedTask(context, action) {
   );
 
   if (currentState === "PROCESSING") {
+    // --- ADDED LOG ---
+    LoggerService.log(
+      "Yêu cầu bị từ chối do hệ thống đang bận.",
+      "WARN",
+      context,
+    );
     throw new Error("Hệ thống đang bận. Vui lòng đợi tác vụ trước hoàn tất.");
   }
   if (currentState === "RESOURCE_ERROR") {
+    // --- ADDED LOG ---
+    LoggerService.log("Yêu cầu bị từ chối do lỗi tài nguyên.", "WARN", context);
     throw new Error(
       "Hệ thống đang ở trạng thái lỗi tài nguyên. Vui lòng khắc phục trước.",
     );
@@ -37,6 +45,12 @@ function runLockedTask(context, action) {
 
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(10000)) {
+    // --- ADDED LOG ---
+    LoggerService.log(
+      "Không thể thực thi do không lấy được khóa tài nguyên.",
+      "WARN",
+      context,
+    );
     throw new Error(
       "Không thể lấy khóa tài nguyên tạm thời. Vui lòng thử lại.",
     );
@@ -44,15 +58,23 @@ function runLockedTask(context, action) {
 
   try {
     properties.setProperty(SCRIPT_PROPERTIES_KEYS.SYSTEM_STATE, "PROCESSING");
-    Logger.log(`SYSTEM STATE SET TO: PROCESSING. Context: ${context}`);
+    // --- ADDED LOG ---
+    LoggerService.log(
+      `Hệ thống chuyển sang trạng thái [PROCESSING].`,
+      "INFO",
+      context,
+    );
     return action();
   } catch (e) {
     // Lưới an toàn cuối cùng: Mở khóa và thông báo nếu có lỗi không mong muốn
     properties.setProperty(SCRIPT_PROPERTIES_KEYS.SYSTEM_STATE, "IDLE");
-    EmailService.sendErrorNotification(e, context);
-    Logger.log(
-      `Lỗi nghiêm trọng trong runLockedTask. Đã mở khóa. Lỗi: ${e.message}`,
+    // --- ADDED LOG ---
+    LoggerService.log(
+      `Lỗi nghiêm trọng: ${e.message}. Hệ thống đã được mở khóa.`,
+      "ERROR",
+      context,
     );
+    EmailService.sendErrorNotification(e, context);
     throw e;
   } finally {
     lock.releaseLock();
@@ -133,24 +155,14 @@ function controllers_Main_getSettings() {
   return {
     studentId: properties.getProperty(SCRIPT_PROPERTIES_KEYS.STUDENT_ID) || "",
     email: properties.getProperty(SCRIPT_PROPERTIES_KEYS.EMAIL) || "",
-    calendarId:
-      properties.getProperty(SCRIPT_PROPERTIES_KEYS.CALENDAR_ID) || "",
-    spreadsheetId:
-      properties.getProperty(SCRIPT_PROPERTIES_KEYS.SPREADSHEET_ID) || "",
-    pageSize:
-      properties.getProperty(SCRIPT_PROPERTIES_KEYS.PAGE_SIZE) ||
-      DEFAULT_SETTINGS.PAGE_SIZE,
-    maxRetries:
-      properties.getProperty(SCRIPT_PROPERTIES_KEYS.MAX_RETRIES) ||
-      DEFAULT_SETTINGS.MAX_RETRIES,
-    retryDelaySeconds:
-      properties.getProperty(SCRIPT_PROPERTIES_KEYS.RETRY_DELAY_SECONDS) ||
-      DEFAULT_SETTINGS.RETRY_DELAY_SECONDS,
+    syncStartDate:
+      properties.getProperty(SCRIPT_PROPERTIES_KEYS.SYNC_START_DATE) || "",
+
+    // --- START: CODE SỬA LỖI & THÊM TÍNH NĂNG ---
+    // Tự động hóa & Hiệu suất
     syncTime1: syncTimes[0] || "",
     syncTime2: syncTimes[1] || "",
     syncTime3: syncTimes[2] || "",
-    syncStartDate:
-      properties.getProperty(SCRIPT_PROPERTIES_KEYS.SYNC_START_DATE) || "",
     eventBatchSize:
       properties.getProperty(SCRIPT_PROPERTIES_KEYS.EVENT_BATCH_SIZE) ||
       DEFAULT_SETTINGS.EVENT_BATCH_SIZE,
@@ -160,8 +172,11 @@ function controllers_Main_getSettings() {
     geminiApiKey:
       properties.getProperty(SCRIPT_PROPERTIES_KEYS.GEMINI_API_KEY) || "",
     geminiTone:
-      properties.getProperty(SCRIPT_PROPERTIES_KEYS.GEMINI_TONE) || "friendly",
-    webappUrl: properties.getProperty(SCRIPT_PROPERTIES_KEYS.WEBAPP_URL) || "",
+      properties.getProperty(SCRIPT_PROPERTIES_KEYS.GEMINI_TONE) || "Chi tiết",
+    geminiCustomPrompt:
+      properties.getProperty(SCRIPT_PROPERTIES_KEYS.GEMINI_CUSTOM_PROMPT) ||
+      "Hãy viết một cách thân thiện và thông báo rõ ràng các thay đổi.",
+    // --- END: CODE SỬA LỖI & THÊM TÍNH NĂNG ---
   };
 }
 
@@ -172,40 +187,39 @@ function controllers_Main_getSettings() {
  * @returns {string} Thông báo thành công.
  */
 function controllers_Main_saveSettings(settings) {
-  const properties = PropertiesService.getScriptProperties();
-  if (!settings.studentId || !settings.email)
-    throw new Error("Mã số sinh viên và Email là bắt buộc.");
+  // --- START: CODE SỬA LỖI ---
+  if (!settings || !settings.studentId || !settings.email) {
+    throw new Error("Mã số sinh viên và Email là các trường bắt buộc.");
+  }
 
+  const properties = PropertiesService.getScriptProperties();
+
+  // --- START: CODE SỬA LỖI & THÊM TÍNH NĂNG ---
   const syncTimes = [
-    roundTimeDownTo15Minutes(settings.syncTime1),
-    roundTimeDownTo15Minutes(settings.syncTime2),
-    roundTimeDownTo15Minutes(settings.syncTime3),
+    settings.syncTime1,
+    settings.syncTime2,
+    settings.syncTime3,
   ].filter(Boolean);
 
   const propertiesToSet = {
     [SCRIPT_PROPERTIES_KEYS.STUDENT_ID]: settings.studentId.trim(),
     [SCRIPT_PROPERTIES_KEYS.EMAIL]: settings.email.trim(),
-    [SCRIPT_PROPERTIES_KEYS.CALENDAR_ID]: settings.calendarId.trim(),
-    [SCRIPT_PROPERTIES_KEYS.PAGE_SIZE]:
-      settings.pageSize || DEFAULT_SETTINGS.PAGE_SIZE,
-    [SCRIPT_PROPERTIES_KEYS.MAX_RETRIES]:
-      settings.maxRetries || DEFAULT_SETTINGS.MAX_RETRIES,
-    [SCRIPT_PROPERTIES_KEYS.RETRY_DELAY_SECONDS]:
-      settings.retryDelaySeconds || DEFAULT_SETTINGS.RETRY_DELAY_SECONDS,
-    [SCRIPT_PROPERTIES_KEYS.SYNC_TIMES]: JSON.stringify(syncTimes),
     [SCRIPT_PROPERTIES_KEYS.SYNC_START_DATE]: settings.syncStartDate || "",
+
+    // Tự động hóa & Hiệu suất
+    [SCRIPT_PROPERTIES_KEYS.SYNC_TIMES]: JSON.stringify(syncTimes),
     [SCRIPT_PROPERTIES_KEYS.EVENT_BATCH_SIZE]:
       settings.eventBatchSize || DEFAULT_SETTINGS.EVENT_BATCH_SIZE,
-    [SCRIPT_PROPERTIES_KEYS.BATCH_DELAY_MINUTES]:
-      settings.batchDelayMinutes || DEFAULT_SETTINGS.BATCH_DELAY_MINUTES,
+
+    // Cấu hình AI
     [SCRIPT_PROPERTIES_KEYS.GEMINI_API_KEY]: settings.geminiApiKey
       ? settings.geminiApiKey.trim()
       : "",
-    [SCRIPT_PROPERTIES_KEYS.GEMINI_TONE]: settings.geminiTone || "friendly",
-    [SCRIPT_PROPERTIES_KEYS.WEBAPP_URL]: settings.webappUrl
-      ? settings.webappUrl.trim()
-      : "",
+    [SCRIPT_PROPERTIES_KEYS.GEMINI_TONE]: settings.geminiTone || "Chi tiết",
+    [SCRIPT_PROPERTIES_KEYS.GEMINI_CUSTOM_PROMPT]:
+      settings.geminiCustomPrompt || "",
   };
+  // --- END: CODE SỬA LỖI & THÊM TÍNH NĂNG ---
 
   properties.setProperties(propertiesToSet, false);
   return "Lưu cài đặt thành công!";
@@ -217,20 +231,24 @@ function controllers_Main_saveSettings(settings) {
  * @returns {string} Thông báo kết quả cho UI.
  */
 function controllers_Main_initializeSystem() {
-  return runLockedTask("trong quá trình khởi tạo", () => {
+  return runLockedTask("Initialize", () => {
     const properties = PropertiesService.getScriptProperties();
-    properties.setProperty(
-      SCRIPT_PROPERTIES_KEYS.SYSTEM_STATUS_MESSAGE,
-      "Đang tạo tài nguyên Sheet & Calendar...",
+    LoggerService.log(
+      "Bắt đầu luồng Khởi tạo hệ thống...",
+      "INFO",
+      "Initialize",
     );
 
     SheetService._getSpreadsheet();
     CalendarService._getCalendar();
 
-    properties.setProperty(
-      SCRIPT_PROPERTIES_KEYS.SYSTEM_STATUS_MESSAGE,
-      "Đang tải dữ liệu lịch học từ API...",
+    // --- ADDED LOG ---
+    LoggerService.log(
+      "Đã khởi tạo/xác thực tài nguyên (Sheet & Calendar).",
+      "INFO",
+      "Initialize",
     );
+
     const userDefinedStartDate = properties.getProperty(
       SCRIPT_PROPERTIES_KEYS.SYNC_START_DATE,
     );
@@ -238,11 +256,20 @@ function controllers_Main_initializeSystem() {
       ? userDefinedStartDate
       : new Date().toISOString().split("T")[0];
 
+    // --- ADDED LOG ---
+    LoggerService.log(
+      "Đang tải toàn bộ lịch học từ API...",
+      "INFO",
+      "Initialize",
+    );
+
     const apiEvents = ApiService.fetchAllSchedulePages(startDate);
 
-    properties.setProperty(
-      SCRIPT_PROPERTIES_KEYS.SYSTEM_STATUS_MESSAGE,
-      `Đã tải ${apiEvents.length} sự kiện. Đang xử lý...`,
+    // --- ADDED LOG ---
+    LoggerService.log(
+      `Đã tải thành công ${apiEvents.length} sự kiện. Bắt đầu xử lý.`,
+      "INFO",
+      "Initialize",
     );
 
     const processedEvents = apiEvents.map((event) => ({
@@ -254,6 +281,14 @@ function controllers_Main_initializeSystem() {
     }));
 
     SheetService.writeToSheet(SHEET_NAMES.PROCESSED_SCHEDULE, processedEvents);
+
+    // --- ADDED LOG ---
+    LoggerService.log(
+      "Dữ liệu đã được xử lý. Chuẩn bị tạo sự kiện trên Calendar.",
+      "INFO",
+      "Initialize",
+    );
+
     const result = CalendarService.createEventsInBatch(processedEvents);
 
     EmailService._sendInitializationSuccessEmail();
@@ -269,11 +304,12 @@ function controllers_Main_initializeSystem() {
  * @returns {string} Thông báo kết quả cho UI.
  */
 function controllers_Main_resetSystem(resetOption) {
-  return runLockedTask("trong quá trình reset", () => {
-    const properties = PropertiesService.getScriptProperties();
-    properties.setProperty(
-      SCRIPT_PROPERTIES_KEYS.SYSTEM_STATUS_MESSAGE,
-      "Bắt đầu quá trình reset...",
+  return runLockedTask("Reset", () => {
+    // --- ADDED LOG ---
+    LoggerService.log(
+      `Bắt đầu luồng Reset (Tùy chọn: ${resetOption})...`,
+      "INFO",
+      "Reset",
     );
 
     if (resetOption === 2) {
@@ -287,9 +323,12 @@ function controllers_Main_resetSystem(resetOption) {
     }
 
     SheetService.clearAllData();
-    properties.setProperty(
-      SCRIPT_PROPERTIES_KEYS.SYSTEM_STATUS_MESSAGE,
-      "Đã xóa dữ liệu cũ. Bắt đầu khởi tạo lại...",
+
+    // --- ADDED LOG ---
+    LoggerService.log(
+      "Đã xóa sạch dữ liệu cũ. Chuẩn bị khởi tạo lại.",
+      "INFO",
+      "Reset",
     );
 
     // Gọi lại hàm khởi tạo để bắt đầu chu trình mới
@@ -297,13 +336,15 @@ function controllers_Main_resetSystem(resetOption) {
   });
 }
 
+
 /**
  * @description Tắt hệ thống, dọn dẹp tài nguyên và xóa cài đặt.
  * Đây là hành động không thể hoàn tác.
  * @returns {string} Thông báo kết quả cho UI.
  */
 function controllers_Main_shutdownSystem() {
-  Logger.log("!!! KÍCH HOẠT TẮT HỆ THỐNG !!!");
+  // --- ADDED LOG ---
+  LoggerService.log("!!! KÍCH HOẠT TẮT HỆ THỐNG !!!", "WARN", "Shutdown");
 
   // Xóa trigger trước
   cleanupTriggers();
@@ -323,19 +364,27 @@ function controllers_Main_shutdownSystem() {
     if (calendarId) CalendarApp.getCalendarById(calendarId).deleteCalendar();
     Logger.log("Đã dọn dẹp tài nguyên gốc (Sheet & Calendar).");
   } catch (e) {
-    Logger.log(
+    // --- ADDED LOG ---
+    LoggerService.log(
       `Lỗi khi dọn dẹp tài nguyên (có thể đã bị xóa thủ công): ${e.message}`,
+      "WARN",
+      "Shutdown",
     );
   }
 
   // Xóa tất cả các cài đặt
   properties.deleteAllProperties();
-  Logger.log(
+
+  // --- ADDED LOG ---
+  LoggerService.log(
     "Đã xóa toàn bộ Script Properties. Hệ thống đã được tắt hoàn toàn.",
+    "INFO",
+    "Shutdown",
   );
 
   return "Hệ thống đã được tắt và toàn bộ dữ liệu đã được dọn dẹp.";
 }
+
 
 /**
  * Chạy luồng đồng bộ thông minh. Tải dữ liệu mới, so sánh,
@@ -345,20 +394,19 @@ function controllers_Main_shutdownSystem() {
  * @returns {string} Thông báo kết quả cho UI.
  */
 function controllers_Main_runIntelligentSync(startDateOption = null) {
-  return runLockedTask("khi cập nhật nhanh", () => {
+  return runLockedTask("IntelligentSync", () => {
     const properties = PropertiesService.getScriptProperties();
-    properties.setProperty(
-      SCRIPT_PROPERTIES_KEYS.SYSTEM_STATUS_MESSAGE,
-      "Đang kiểm tra và sửa lỗi liên kết...",
+
+    // --- ADDED LOG ---
+    LoggerService.log(
+      "Bắt đầu luồng Cập nhật Nhanh...",
+      "INFO",
+      "IntelligentSync",
     );
 
     const repairedCount = SheetService.repairFutureEventLinks();
     if (repairedCount > 0) {
-      properties.setProperty(
-        SCRIPT_PROPERTIES_KEYS.SYSTEM_STATUS_MESSAGE,
-        `Đã tự động sửa ${repairedCount} liên kết Calendar bị lỗi.`,
-      );
-      Utilities.sleep(2000); // Dừng 2s để người dùng thấy thông báo
+      Utilities.sleep(2000);
     }
 
     let syncDate;
@@ -370,140 +418,162 @@ function controllers_Main_runIntelligentSync(startDateOption = null) {
       syncDate = startDateOption || new Date().toISOString().split("T")[0];
     }
 
-    properties.setProperty(
-      SCRIPT_PROPERTIES_KEYS.SYSTEM_STATUS_MESSAGE,
-      `Đang tải dữ liệu từ API (BĐ: ${syncDate})...`,
+    // --- ADDED LOG ---
+    LoggerService.log(
+      `Đang tải lịch học mới từ ngày ${syncDate}...`,
+      "INFO",
+      "IntelligentSync",
     );
 
     const apiEvents = ApiService.fetchAllSchedulePages(syncDate);
     const now = new Date();
 
-    const validEvents = [];
-    const cancelledEvents = [];
-    const validStatuses = [0, 4, 5, 10]; // Các trạng thái hợp lệ
+    const validApiEvents = apiEvents
+      .filter((e) => new Date(e.ThoiGianBD) > now)
+      .map((e) => ({ ...e, eventHash: createEventHash(e) }));
 
-    apiEvents.forEach((e) => {
-      if (new Date(e.ThoiGianBD) > now) {
-        // Chỉ xử lý sự kiện trong tương lai
-        const eventWithHash = { ...e, eventHash: createEventHash(e) };
-        if (validStatuses.includes(e.TinhTrang) && e.calenType !== 2) {
-          validEvents.push(eventWithHash);
-        } else {
-          cancelledEvents.push(eventWithHash);
-        }
-      }
-    });
-
-    properties.setProperty(
-      SCRIPT_PROPERTIES_KEYS.SYSTEM_STATUS_MESSAGE,
-      `Đang so sánh ${validEvents.length} sự kiện hợp lệ...`,
-    );
-
-    SheetService.writeToSheet(SHEET_NAMES.CURRENT_SCHEDULE, validEvents);
-
-    const oldHashes = SheetService.getFutureEventHashes(
+    const oldFutureEvents = SheetService.getAllData(
       SHEET_NAMES.PROCESSED_SCHEDULE,
-    );
-    const newHashes = new Set(validEvents.map((e) => e.eventHash));
+    ).filter((e) => new Date(e.ThoiGianBD) > now);
 
-    const addedHashes = [...newHashes].filter((h) => !oldHashes.has(h));
-    const deletedHashes = [...oldHashes].filter((h) => !newHashes.has(h));
-
-    // Xác định tất cả các sự kiện cần bị xóa khỏi Calendar
-    const allProcessedData = SheetService.getAllData(
-      SHEET_NAMES.PROCESSED_SCHEDULE,
-    );
-    const cancelledEventHashes = new Set(
-      cancelledEvents.map((e) => e.eventHash),
+    const { eventsToAdd, eventsToDelete } = diffSchedules(
+      validApiEvents,
+      oldFutureEvents,
     );
 
-    const eventsToDeleteOnCalendar = allProcessedData.filter(
-      (e) =>
-        new Date(e.ThoiGianBD) > now && // Chỉ xóa sự kiện tương lai
-        (deletedHashes.includes(e.eventHash) ||
-          cancelledEventHashes.has(e.eventHash)),
+    // --- ADDED LOG ---
+    LoggerService.log(
+      `So sánh hoàn tất: ${eventsToAdd.length} thêm mới, ${eventsToDelete.length} bị hủy.`,
+      "INFO",
+      "IntelligentSync",
     );
 
-    const eventsToAdd = validEvents.filter((e) =>
-      addedHashes.includes(e.eventHash),
-    );
-
-    if (eventsToAdd.length === 0 && eventsToDeleteOnCalendar.length === 0) {
-      handleBatchCompletion(properties); // Dọn dẹp và mở khóa
-      return "Hoàn tất. Không có thay đổi nào được phát hiện.";
+    if (eventsToAdd.length === 0 && eventsToDelete.length === 0) {
+      // --- ADDED LOG ---
+      LoggerService.log(
+        "Kết luận: Lịch học không có thay đổi.",
+        "INFO",
+        "IntelligentSync",
+      );
+      handleBatchCompletion(properties);
+      EmailService.sendNoChangeNotificationEmail(apiEvents.length, syncDate);
+      return `✅ Đã quét ${apiEvents.length} sự kiện. Lịch học không có thay đổi.`;
     }
 
-    properties.setProperty(
-      SCRIPT_PROPERTIES_KEYS.SYSTEM_STATUS_MESSAGE,
-      `Phát hiện ${eventsToAdd.length} mới, ${eventsToDeleteOnCalendar.length} hủy/báo nghỉ. Đang xử lý...`,
+    // --- ADDED LOG ---
+    LoggerService.log(
+      "Bắt đầu cập nhật các thay đổi lên Google Calendar...",
+      "INFO",
+      "IntelligentSync",
     );
 
-    // Thực hiện xóa trên Calendar
-    const eventIdsToDelete = eventsToDeleteOnCalendar
+    const eventIdsToDelete = eventsToDelete
       .map((e) => e.googleCalendarEventId)
       .filter(Boolean);
     if (eventIdsToDelete.length > 0) {
       CalendarService.clearSystemEvents(eventIdsToDelete);
     }
 
-    // Gửi thông báo thay đổi
-    EmailService.sendChangeNotification(eventsToAdd, eventsToDeleteOnCalendar);
+    // Gửi email thông báo
+    EmailService.sendChangeNotification(eventsToAdd, eventsToDelete);
 
-    // Commit dữ liệu mới vào sheet chính
-    SheetService.commitChanges();
+    // --- ADDED LOG ---
+    LoggerService.log(
+      "Đang áp dụng các thay đổi vào Google Sheet...",
+      "INFO",
+      "IntelligentSync",
+    );
 
-    // Bắt đầu tạo sự kiện mới trong nền
+    SheetService.applyChanges(
+      SHEET_NAMES.PROCESSED_SCHEDULE,
+      eventsToAdd,
+      eventsToDelete,
+    );
+
+    // Bắt đầu tạo sự kiện mới trên Calendar
     const batchResult = CalendarService.createEventsInBatch(eventsToAdd);
 
-    return `Cập nhật hoàn tất: ${eventsToAdd.length} thêm, ${eventsToDeleteOnCalendar.length} xóa/hủy. ${batchResult.message}`;
+    return `Cập nhật hoàn tất: ${eventsToAdd.length} thêm, ${eventsToDelete.length} xóa. ${batchResult.message}`;
   });
 }
 
 /**
- * @description Lấy và tính toán dữ liệu chuyên cần cho tab Báo cáo.
- * @returns {object} Dữ liệu đã xử lý hoặc thông báo lỗi.
+ * @description Lấy và tính toán dữ liệu cho toàn bộ tab Báo cáo.
+ * @returns {object} Dữ liệu đã xử lý cho các biểu đồ.
  */
-function controllers_Main_getDashboardData() {
-  const allData = SheetService.getAllData(SHEET_NAMES.PROCESSED_SCHEDULE);
-  const now = new Date();
-  const pastEvents = allData.filter((e) => new Date(e.ThoiGianBD) < now);
-
-  if (pastEvents.length === 0) {
-    return { error: "Chưa có dữ liệu buổi học trong quá khứ để thống kê." };
+function controllers_Main_getReportData() {
+  const properties = PropertiesService.getScriptProperties();
+  const isInitialized = !!properties.getProperty(
+    SCRIPT_PROPERTIES_KEYS.SPREADSHEET_ID,
+  );
+  if (!isInitialized) {
+    return { error: "Hệ thống chưa được khởi tạo." };
   }
 
-  const summaryBySubject = {};
+  const allData = SheetService.getAllData(SHEET_NAMES.PROCESSED_SCHEDULE);
+  if (allData.length === 0) {
+    return { error: "Chưa có dữ liệu lịch học để phân tích." };
+  }
+
+  const now = new Date();
+
+  // --- Logic cho Biểu đồ 1: Chuyên cần ---
+  const pastEvents = allData.filter((e) => new Date(e.ThoiGianBD) < now);
+  const attendanceData = {};
   pastEvents.forEach((event) => {
     const subject = event.TenMonHoc;
-    if (!summaryBySubject[subject]) {
-      summaryBySubject[subject] = { total: 0, present: 0, absent: 0 };
+    if (!attendanceData[subject]) {
+      attendanceData[subject] = {
+        total: 0,
+        present: 0,
+        absent: 0,
+        unchecked: 0,
+      };
     }
-    summaryBySubject[subject].total++;
-    if (String(event.daCheckIn).toLowerCase() === "true") {
-      summaryBySubject[subject].present++;
+    attendanceData[subject].total++;
+    if (event.daCheckIn === true || event.daCheckIn === "true") {
+      attendanceData[subject].present++;
+    } else if (event.daCheckIn === false || event.daCheckIn === "false") {
+      attendanceData[subject].absent++;
     } else {
-      // Chỉ tính là vắng nếu trạng thái là 'false', bỏ qua các trạng thái rỗng
-      if (String(event.daCheckIn).toLowerCase() === "false") {
-        summaryBySubject[subject].absent++;
-      }
+      attendanceData[subject].unchecked++;
     }
   });
 
-  // Chuyển đổi sang định dạng mảng cho Google Charts
-  const dashboardData = [];
-  for (const subject in summaryBySubject) {
-    const { total, present, absent } = summaryBySubject[subject];
-    const attendanceRate = total > 0 ? Math.round((present / total) * 100) : 0;
-    dashboardData.push({
-      subject,
-      total,
-      present,
-      absent,
-      rate: attendanceRate,
-    });
-  }
+  // --- Logic cho Biểu đồ 2: Phân bổ theo Thời gian ---
+  const timeData = {
+    "Chủ Nhật": 0,
+    "Thứ 2": 0,
+    "Thứ 3": 0,
+    "Thứ 4": 0,
+    "Thứ 5": 0,
+    "Thứ 6": 0,
+    "Thứ 7": 0,
+  };
+  allData.forEach((event) => {
+    const dayIndex = new Date(event.ThoiGianBD).getDay();
+    const dayName = Object.keys(timeData)[dayIndex];
+    timeData[dayName]++;
+  });
+  const timeChartData = [["Ngày", "Số buổi học"]].concat(
+    Object.entries(timeData),
+  );
 
-  return { dashboardData };
+  // --- Logic cho Biểu đồ 3: Phân bổ theo Cơ sở ---
+  const locationData = {};
+  allData.forEach((event) => {
+    const location = event.TenCoSo || "Không xác định";
+    locationData[location] = (locationData[location] || 0) + 1;
+  });
+  const locationChartData = [["Cơ sở", "Số buổi học"]].concat(
+    Object.entries(locationData),
+  );
+
+  return {
+    attendanceData: Object.entries(attendanceData),
+    timeChartData,
+    locationChartData,
+  };
 }
 
 // =====================================================================================
@@ -576,26 +646,25 @@ function controllers_Main_processEventBatch() {
   try {
     const queueRaw = properties.getProperty(SCRIPT_PROPERTIES_KEYS.BATCH_QUEUE);
     if (!queueRaw) {
-      Logger.log("PROCESS_BATCH: Hàng đợi rỗng. Dọn dẹp và kết thúc.");
       handleBatchCompletion(properties);
       return;
     }
 
     const queue = JSON.parse(queueRaw);
-    const totalBatches = queue.length;
-    const batchToProcess = queue.shift();
-
-    if (!batchToProcess || batchToProcess.length === 0) {
-      Logger.log("PROCESS_BATCH: Hàng đợi rỗng sau khi parse. Kết thúc.");
+    if (!queue || queue.length === 0) {
       handleBatchCompletion(properties);
       return;
     }
 
+    const totalBatches = JSON.parse(
+      properties.getProperty(SCRIPT_PROPERTIES_KEYS.BATCH_QUEUE),
+    ).length;
+    const batchToProcess = queue.shift();
     const currentBatchNum = totalBatches - queue.length;
-    properties.setProperty(
-      SCRIPT_PROPERTIES_KEYS.SYSTEM_STATUS_MESSAGE,
-      `Đang xử lý lô ${currentBatchNum}/${totalBatches} (${batchToProcess.length} sự kiện)...`,
-    );
+
+    // --- ADDED LOG ---
+    const statusMessage = `Đang xử lý lô ${currentBatchNum}/${totalBatches} (${batchToProcess.length} sự kiện)...`;
+    LoggerService.log(statusMessage, "INFO", "BatchProcessing");
 
     const calendar = CalendarService._getCalendar();
     const updatesForSheet = [];
@@ -618,10 +687,13 @@ function controllers_Main_processEventBatch() {
           eventHash: eventData.eventHash,
           newEventId: newEvent.getId(),
         });
-        Utilities.sleep(400); // Giảm sleep để tăng tốc
+        Utilities.sleep(400);
       } catch (e) {
-        Logger.log(
-          `❌ Lỗi khi tạo sự kiện '${eventData.TenMonHoc}': ${e.message}`,
+        // --- ADDED LOG ---
+        LoggerService.log(
+          `Lỗi khi tạo sự kiện '${eventData.TenMonHoc}': ${e.message}`,
+          "ERROR",
+          "BatchProcessing",
         );
       }
     });
@@ -632,6 +704,13 @@ function controllers_Main_processEventBatch() {
         updatesForSheet,
       );
     }
+
+    // --- ADDED LOG ---
+    LoggerService.log(
+      `Đã xử lý xong lô ${currentBatchNum}. ${updatesForSheet.length} sự kiện được tạo.`,
+      "INFO",
+      "BatchProcessing",
+    );
 
     if (queue.length > 0) {
       properties.setProperty(
@@ -651,9 +730,6 @@ function controllers_Main_processEventBatch() {
       handleBatchCompletion(properties);
     }
   } catch (error) {
-    Logger.log(
-      `LỖI NGHIÊM TRỌNG TRONG BATCH PROCESSING: ${error.message}\n${error.stack}`,
-    );
     handleBatchError(properties, error);
   } finally {
     lock.releaseLock();
@@ -687,5 +763,64 @@ function handleBatchCompletion(properties) {
   properties.deleteProperty(SCRIPT_PROPERTIES_KEYS.SYSTEM_STATUS_MESSAGE);
   cleanupTriggers(HANDLER_FUNCTIONS.PROCESS_BATCH);
   properties.setProperty(SCRIPT_PROPERTIES_KEYS.SYSTEM_STATE, "IDLE");
-  Logger.log("PROCESS_BATCH: Hoàn tất! SYSTEM STATE SET TO: IDLE");
+  
+  // --- ADDED LOG ---
+  LoggerService.log("Tất cả các tác vụ nền đã hoàn tất. Hệ thống chuyển sang [IDLE].", 'INFO', 'BatchProcessing');
+}
+
+/**
+ * @description Bật hoặc tắt chức năng đồng bộ tự động.
+ * @param {boolean} isEnabled - Trạng thái bật/tắt được gửi từ giao diện.
+ * @returns {string} Thông báo thành công.
+ */
+function controllers_Main_toggleAutoSync(isEnabled) {
+  const properties = PropertiesService.getScriptProperties();
+
+  // Xóa tất cả các trigger tự động cũ để tránh trùng lặp
+  ScriptApp.getProjectTriggers().forEach((trigger) => {
+    if (trigger.getHandlerFunction() === HANDLER_FUNCTIONS.AUTO_SYNC_TRIGGER) {
+      ScriptApp.deleteTrigger(trigger);
+    }
+  });
+
+  if (isEnabled) {
+    // Nếu bật, tạo trigger mới chạy mỗi 15 phút
+    ScriptApp.newTrigger(HANDLER_FUNCTIONS.AUTO_SYNC_TRIGGER)
+      .timeBased()
+      .everyMinutes(TRIGGER_INTERVAL_MINUTES)
+      .create();
+
+    properties.setProperty(SCRIPT_PROPERTIES_KEYS.IS_AUTO_SYNC_ACTIVE, "true");
+    // --- ADDED LOG ---
+    LoggerService.log("Đã BẬT đồng bộ tự động.", "INFO", "AutoSync");
+    return "Đã bật đồng bộ tự động.";
+  } else {
+    // Nếu tắt, chỉ cần xóa trigger và lưu trạng thái
+    properties.setProperty(SCRIPT_PROPERTIES_KEYS.IS_AUTO_SYNC_ACTIVE, "false");
+    // --- ADDED LOG ---
+    LoggerService.log("Đã TẮT đồng bộ tự động.", "INFO", "AutoSync");
+    return "Đã tắt đồng bộ tự động.";
+  }
+}
+
+
+function controllers_Main_getSystemLog() {
+  try {
+    const properties = PropertiesService.getScriptProperties();
+    const logsJson = properties.getProperty("SYSTEM_LIVE_LOG");
+    if (logsJson) {
+      return { logs: JSON.parse(logsJson) };
+    }
+    return { logs: [] }; // Trả về mảng rỗng nếu chưa có log
+  } catch (e) {
+    // Trả về một log lỗi duy nhất nếu có sự cố
+    return {
+      logs: [
+        {
+          timestamp: new Date().toISOString(),
+          message: "Không thể tải nhật ký hệ thống.",
+        },
+      ],
+    };
+  }
 }

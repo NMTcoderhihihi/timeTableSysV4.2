@@ -93,30 +93,23 @@ class SheetService {
     if (spreadsheetId) {
       try {
         const spreadsheet = SpreadsheetApp.openById(spreadsheetId);
-        // Thử một hành động nhỏ để chắc chắn có quyền truy cập
-        spreadsheet.getName();
+        spreadsheet.getName(); // Thử một hành động nhỏ để chắc chắn có quyền
         Logger.log(
           `SheetService: Đã truy cập thành công Spreadsheet ID: ${spreadsheetId}`,
         );
         return spreadsheet;
       } catch (e) {
-        Logger.log(
-          `LỖI: Không thể truy cập Spreadsheet ID ${spreadsheetId}. Lỗi: ${e.message}.`,
-        );
-        EmailService.sendResourceNotFoundErrorEmail(
-          "Spreadsheet",
-          spreadsheetId,
-        );
+            // --- ADDED LOG ---
+            LoggerService.log(`Không thể truy cập Spreadsheet ID ${spreadsheetId}. Hệ thống dừng.`, 'ERROR', 'SelfHealing');
+            EmailService.sendResourceNotFoundErrorEmail("Spreadsheet", spreadsheetId);
         throw new Error(`RESOURCE_ERROR: Spreadsheet`);
       }
     }
 
-    Logger.log("SheetService: Đang tạo file Spreadsheet mới...");
-    const studentId =
-      properties.getProperty(SCRIPT_PROPERTIES_KEYS.STUDENT_ID) || "Unknown";
-    const newSpreadsheet = SpreadsheetApp.create(
-      `TimetableSys_DB (${studentId})`,
-    );
+    // --- ADDED LOG ---
+    LoggerService.log("Tạo file Spreadsheet mới...", 'INFO', 'SelfHealing');
+    const studentId = properties.getProperty(SCRIPT_PROPERTIES_KEYS.STUDENT_ID) || "Unknown";
+    const newSpreadsheet = SpreadsheetApp.create(`TimetableSys_DB (${studentId})`);
     const newId = newSpreadsheet.getId();
     properties.setProperty(SCRIPT_PROPERTIES_KEYS.SPREADSHEET_ID, newId);
 
@@ -128,8 +121,27 @@ class SheetService {
       /* Bỏ qua lỗi di chuyển file */
     }
 
-    newSpreadsheet.deleteSheet(newSpreadsheet.getSheets()[0]); // Xóa sheet mặc định
+    Logger.log(`SheetService: Đã tạo thành công Spreadsheet mới ID: ${newId}`);
     return newSpreadsheet;
+  }
+  /**
+   * @description Đảm bảo một sheet với tên cho trước tồn tại, nếu không sẽ tạo mới với header.
+   * @private
+   * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} spreadsheet - Đối tượng Spreadsheet.
+   * @param {string} sheetName - Tên của sheet cần kiểm tra.
+   * @param {Array<string>} headers - Mảng chứa các tiêu đề cột.
+   * @returns {GoogleAppsScript.Spreadsheet.Sheet} Đối tượng Sheet.
+   */
+  static _assureSheetExists(spreadsheet, sheetName, headers) {
+    let sheet = spreadsheet.getSheetByName(sheetName);
+    if (!sheet) {
+      sheet = spreadsheet.insertSheet(sheetName);
+      sheet.appendRow(headers);
+      // Cố định dòng tiêu đề
+      sheet.setFrozenRows(1);
+      Logger.log(`SheetService: Đã tạo sheet "${sheetName}" với tiêu đề.`);
+    }
+    return sheet;
   }
 
   /**
@@ -201,6 +213,53 @@ class SheetService {
         } dòng dữ liệu trong sheet '${sheetName}'.`,
       );
     }
+  }
+
+  /**
+   * @description Xóa sạch tất cả các sheet và tạo lại cấu trúc chuẩn.
+   * Hàm này được thiết kế để an toàn, không bao giờ để Spreadsheet rơi vào trạng thái không có sheet nào.
+   */
+  static resetSpreadsheet() {
+    const spreadsheet = this._getSpreadsheet();
+    const allSheets = spreadsheet.getSheets();
+
+    // 1. Tạo sheet tạm để tránh lỗi "không thể xóa sheet cuối cùng"
+    const tempSheet = spreadsheet.insertSheet(`temp_${new Date().getTime()}`);
+
+    // 2. Xóa tất cả các sheet cũ
+    allSheets.forEach((sheet) => {
+      try {
+        spreadsheet.deleteSheet(sheet);
+        Logger.log(`SheetService: Đã xóa sheet "${sheet.getName()}"`);
+      } catch (e) {
+        Logger.log(
+          `Không thể xóa sheet "${sheet.getName()}". Lỗi: ${e.message}`,
+        );
+      }
+    });
+
+    // 3. Tạo lại các sheet theo cấu trúc chuẩn
+    this._assureSheetExists(
+      spreadsheet,
+      SHEET_NAMES.RAW_SCHEDULE,
+      Object.values(SHEET_HEADERS.RAW_SCHEDULE),
+    );
+    this._assureSheetExists(
+      spreadsheet,
+      SHEET_NAMES.PROCESSED_SCHEDULE,
+      Object.values(SHEET_HEADERS.PROCESSED_SCHEDULE),
+    );
+    this._assureSheetExists(
+      spreadsheet,
+      SHEET_NAMES.SYSTEM_LOG,
+      Object.values(SHEET_HEADERS.SYSTEM_LOG),
+    );
+
+    // 4. Xóa sheet tạm
+    spreadsheet.deleteSheet(tempSheet);
+    Logger.log(
+      "SheetService: Đã reset và tạo lại cấu trúc Spreadsheet thành công.",
+    );
   }
 
   /**
@@ -418,6 +477,7 @@ class SheetService {
         Logger.log(
           `Phát hiện liên kết gãy cho hash: ${values[i][hashCol]}... Đang săn lùng...`,
         );
+         LoggerService.log(`Phát hiện liên kết Calendar bị gãy cho sự kiện ${values[i][headers.indexOf("TenMonHoc")]}. Bắt đầu sửa...`, 'WARN', 'SelfHealing');
         const eventsInSlot = calendar.getEvents(
           startTime,
           new Date(values[i][endCol]),
@@ -430,6 +490,7 @@ class SheetService {
             repairedCount++;
             found = true;
             Logger.log(`✅ Nối lại liên kết thành công!`);
+              LoggerService.log(`✅ Đã tự động sửa lại liên kết thành công!`, 'INFO', 'SelfHealing');
             break;
           }
         }
@@ -450,6 +511,7 @@ class SheetService {
           sheet.getRange(i + 1, idCol + 1).setValue(newEvent.getId());
           repairedCount++;
           Logger.log(`⚠️ Không săn được, đã tạo lại sự kiện mới.`);
+          LoggerService.log(`⚠️ Không tìm được, đã tạo lại sự kiện mới.`, 'WARN', 'SelfHealing');
         }
       }
     }
@@ -481,5 +543,63 @@ class SheetService {
 
     Logger.log(`Đã tạo file sao lưu: ${backupSpreadsheet.getUrl()}`);
     return backupSpreadsheet.getUrl();
+  }
+  /**
+   * @description Áp dụng các thay đổi (thêm/xóa) vào sheet một cách hiệu quả.
+   * @param {string} sheetName - Tên sheet cần cập nhật.
+   * @param {Array<object>} eventsToAdd - Danh sách sự kiện cần thêm.
+   * @param {Array<object>} eventsToDelete - Danh sách sự kiện cần xóa.
+   */
+  static applyChanges(sheetName, eventsToAdd, eventsToDelete) {
+    const spreadsheet = this._getSpreadsheet();
+    const sheet = spreadsheet.getSheetByName(sheetName);
+    if (!sheet) {
+      Logger.log(`ApplyChanges: Không tìm thấy sheet "${sheetName}".`);
+      return;
+    }
+
+    const oldData = this.getAllData(sheetName);
+
+    // 1. Tái cấu trúc trong bộ nhớ
+    const deletedHashes = new Set(eventsToDelete.map((e) => e.eventHash));
+
+    const survivingData = oldData.filter(
+      (row) => !deletedHashes.has(row.eventHash),
+    );
+
+    const finalData = survivingData.concat(eventsToAdd);
+
+    // 2. Sắp xếp lại để đảm bảo thứ tự
+    finalData.sort((a, b) => new Date(a.ThoiGianBD) - new Date(b.ThoiGianBD));
+
+    // 3. Ghi đè hiệu suất cao
+    // Lấy header từ sheet gốc để đảm bảo thứ tự cột
+    const headers = sheet
+      .getRange(1, 1, 1, sheet.getLastColumn())
+      .getValues()[0];
+    const finalRows = finalData.map((event) =>
+      headers.map((header) => event[header] || ""),
+    );
+
+    // Xóa dữ liệu cũ và ghi dữ liệu mới
+    if (finalRows.length > 0) {
+      sheet
+        .getRange(2, 1, sheet.getLastRow(), sheet.getLastColumn())
+        .clearContent();
+      sheet
+        .getRange(2, 1, finalRows.length, headers.length)
+        .setValues(finalRows);
+      Logger.log(
+        `Đã áp dụng thay đổi và ghi lại ${finalRows.length} dòng vào sheet "${sheetName}".`,
+      );
+    } else {
+      // Nếu không còn dữ liệu, chỉ xóa
+      sheet
+        .getRange(2, 1, sheet.getLastRow(), sheet.getLastColumn())
+        .clearContent();
+      Logger.log(
+        `Sheet "${sheetName}" đã được dọn sạch vì không còn dữ liệu hợp lệ.`,
+      );
+    }
   }
 }
