@@ -397,6 +397,22 @@
         margin-top: 5px;
         text-align: center;
       }
+      .loader {
+        border: 5px solid #f3f3f3;
+        border-top: 5px solid var(--primary-color);
+        border-radius: 50%;
+        width: 50px;
+        height: 50px;
+        animation: spin 1s linear infinite;
+      }
+      @keyframes spin {
+        0% {
+          transform: rotate(0deg);
+        }
+        100% {
+          transform: rotate(360deg);
+        }
+      }
     </style>
   </head>
   <body>
@@ -853,10 +869,10 @@
                 logContainer.style.display = "block";
                 const logHtml = response.logs
                   .map((log) => {
-                    const time = new Date(log.Timestamp).toLocaleTimeString(
+                    const time = new Date(log.timestamp).toLocaleTimeString(
                       "vi-VN",
                     );
-                    return `<div><span style="color: #9aa0a6;">[${time}]</span> ${log.Message}</div>`;
+                    return `<div><span style="color: #9aa0a6;">[${time}]</span> ${log.message}</div>`;
                   })
                   .join("");
                 logContainer.innerHTML = logHtml;

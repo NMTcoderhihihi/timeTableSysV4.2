@@ -336,7 +336,6 @@ function controllers_Main_resetSystem(resetOption) {
   });
 }
 
-
 /**
  * @description Tắt hệ thống, dọn dẹp tài nguyên và xóa cài đặt.
  * Đây là hành động không thể hoàn tác.
@@ -384,7 +383,6 @@ function controllers_Main_shutdownSystem() {
 
   return "Hệ thống đã được tắt và toàn bộ dữ liệu đã được dọn dẹp.";
 }
-
 
 /**
  * Chạy luồng đồng bộ thông minh. Tải dữ liệu mới, so sánh,
@@ -763,9 +761,13 @@ function handleBatchCompletion(properties) {
   properties.deleteProperty(SCRIPT_PROPERTIES_KEYS.SYSTEM_STATUS_MESSAGE);
   cleanupTriggers(HANDLER_FUNCTIONS.PROCESS_BATCH);
   properties.setProperty(SCRIPT_PROPERTIES_KEYS.SYSTEM_STATE, "IDLE");
-  
+
   // --- ADDED LOG ---
-  LoggerService.log("Tất cả các tác vụ nền đã hoàn tất. Hệ thống chuyển sang [IDLE].", 'INFO', 'BatchProcessing');
+  LoggerService.log(
+    "Tất cả các tác vụ nền đã hoàn tất. Hệ thống chuyển sang [IDLE].",
+    "INFO",
+    "BatchProcessing",
+  );
 }
 
 /**
@@ -802,7 +804,6 @@ function controllers_Main_toggleAutoSync(isEnabled) {
     return "Đã tắt đồng bộ tự động.";
   }
 }
-
 
 function controllers_Main_getSystemLog() {
   try {
